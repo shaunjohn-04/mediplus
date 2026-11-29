@@ -18,8 +18,9 @@ pipeline {
         stage('SAST - Bandit') {
             steps {
                 sh '''
-                    pip3 install bandit
-                    bandit -r admin_app user_app mediplus \
+                    python3 -m venv .ci-venv
+                    .ci-venv/bin/pip install bandit
+                    .ci-venv/bin/bandit -r admin_app user_app mediplus \
                     -f json -o bandit-report.json || true
                 '''
             }
@@ -28,8 +29,8 @@ pipeline {
         stage('Dependency Scan') {
             steps {
                 sh '''
-                    pip3 install pip-audit
-                    pip-audit -r requirements.txt \
+                    .ci-venv/bin/pip install pip-audit
+                    .ci-venv/bin/pip-audit -r requirements.txt \
                     -f json -o dependency-report.json || true
                 '''
             }

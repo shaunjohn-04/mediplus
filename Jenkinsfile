@@ -104,26 +104,26 @@ pipeline {
             }
         }
 
-        stage('Push Image to ECR') {
-            steps {
-                withCredentials([[
-                    $class: 'AmazonWebServicesCredentialsBinding',
-                    credentialsId: 'aws-credentials'
-                ]]) {
-                    sh '''
-                        aws ecr get-login-password --region $AWS_REGION | \
-                        docker login \
-                        --username AWS \
-                        --password-stdin \
-                        $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com
+       stage('Push Image to ECR') {
+    steps {
+        withCredentials([
+            string(credentialsId: 'aws-access-key-id', variable: 'AWS_ACCESS_KEY_ID'),
+            string(credentialsId: 'aws-secret-access-key', variable: 'AWS_SECRET_ACCESS_KEY')
+        ]) {
+            sh '''
+                export AWS_DEFAULT_REGION=$AWS_REGION
 
-                        docker tag mediplus:latest $IMAGE:$BUILD_NUMBER
+                aws ecr get-login-password --region $AWS_REGION | \
+                docker login --username AWS --password-stdin \
+                $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com
 
-                        docker push $IMAGE:$BUILD_NUMBER
-                    '''
-                }
-            }
+                docker tag mediplus:latest $IMAGE:$BUILD_NUMBER
+
+                docker push $IMAGE:$BUILD_NUMBER
+            '''
         }
+    }
+}
 
         stage('Update Kubernetes Manifest') {
             steps {

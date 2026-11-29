@@ -37,18 +37,22 @@ pipeline {
         }
 
         stage('SonarQube') {
-            steps {
-                withSonarQubeEnv('SonarQube') {
-                    sh '''
-                        sonar-scanner \
-                        -Dsonar.projectKey=shaunjohn-04_mediplus \
-                        -Dsonar.projectName=Mediplus \
-                        -Dsonar.sources=admin_app,user_app,mediplus \
-                        -Dsonar.exclusions=**/__pycache__/**,**/migrations/**
-                    '''
-                }
+    steps {
+        script {
+            def scannerHome = tool 'SonarScanner'
+
+            withSonarQubeEnv('SonarQube') {
+                sh """
+                    ${scannerHome}/bin/sonar-scanner \
+                    -Dsonar.projectKey=shaunjohn-04_mediplus \
+                    -Dsonar.projectName=Mediplus \
+                    -Dsonar.sources=admin_app,user_app,mediplus \
+                    -Dsonar.exclusions=**/__pycache__/**,**/migrations/**
+                """
             }
         }
+    }
+}
 
         stage('Docker Build') {
             steps {

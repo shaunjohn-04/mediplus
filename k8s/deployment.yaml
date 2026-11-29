@@ -1,0 +1,20 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mediplus
+  namespace: mediplus
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mediplus
+  template:
+    metadata:
+      labels:
+        app: mediplus
+    spec:
+      containers:
+      - name: mediplus
+        image: 104360117424.dkr.ecr.ap-south-1.amazonaws.com/mediplus:latest
+        ports:
+        - containerPort: 8000

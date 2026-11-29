@@ -15,6 +15,6 @@ spec:
     spec:
       containers:
       - name: mediplus
-        image: 104360117424.dkr.ecr.ap-south-1.amazonaws.com/mediplus:latest
+        image: 104360117424.dkr.ecr.ap-south-1.amazonaws.com/mediplus:9
         ports:
         - containerPort: 8000

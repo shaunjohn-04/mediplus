@@ -17,6 +17,7 @@ pipeline {
             }
         }
 
+        // SAST SCAN
         stage('SAST - Bandit') {
             steps {
                 sh '''
@@ -31,6 +32,7 @@ pipeline {
             }
         }
 
+        // DEPENDENCY SCAN
         stage('Dependency Scan - pip-audit') {
             steps {
                 sh '''
@@ -44,6 +46,7 @@ pipeline {
             }
         }
 
+        // SONARQUBE
         stage('SonarQube') {
             steps {
                 script {
@@ -62,6 +65,7 @@ pipeline {
             }
         }
 
+        // DOCKER BUILD
         stage('Docker Build') {
             steps {
                 sh '''
@@ -70,6 +74,7 @@ pipeline {
             }
         }
 
+        // DAST SCAN
         stage('DAST - OWASP ZAP') {
             steps {
                 sh '''
@@ -97,34 +102,51 @@ pipeline {
                     ghcr.io/zaproxy/zaproxy:stable \
                     zap-baseline.py \
                     -t http://127.0.0.1:8002/home \
-                    -r mediplus-zap-report.html || true
+                    -r mediplus-zap-report.html \
+                    -J mediplus-zap-report.json || true
 
-                    chmod 644 mediplus-zap-report.html 2>/dev/null || true
+                    chmod 644 mediplus-zap-report.html \
+                    mediplus-zap-report.json 2>/dev/null || true
                 '''
             }
         }
 
-       stage('Push Image to ECR') {
-    steps {
-        withCredentials([
-            string(credentialsId: 'aws-access-key-id', variable: 'AWS_ACCESS_KEY_ID'),
-            string(credentialsId: 'aws-secret-access-key', variable: 'AWS_SECRET_ACCESS_KEY')
-        ]) {
-            sh '''
-                export AWS_DEFAULT_REGION=$AWS_REGION
+        // SECURITY SUMMARY
+        stage('Security Scan Summary') {
+            steps {
+                sh '''
+                    echo "Generating Mediplus Security Summary..."
 
-                aws ecr get-login-password --region $AWS_REGION | \
-                docker login --username AWS --password-stdin \
-                $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com
-
-                docker tag mediplus:latest $IMAGE:$BUILD_NUMBER
-
-                docker push $IMAGE:$BUILD_NUMBER
-            '''
+                    python3 security_summary.py | tee security-summary.txt
+                '''
+            }
         }
-    }
-}
 
+        // PUSH IMAGE TO ECR
+        stage('Push Image to ECR') {
+            steps {
+                withCredentials([
+                    string(credentialsId: 'aws-access-key-id',
+                           variable: 'AWS_ACCESS_KEY_ID'),
+                    string(credentialsId: 'aws-secret-access-key',
+                           variable: 'AWS_SECRET_ACCESS_KEY')
+                ]) {
+                    sh '''
+                        export AWS_DEFAULT_REGION=$AWS_REGION
+
+                        aws ecr get-login-password --region $AWS_REGION | \
+                        docker login --username AWS --password-stdin \
+                        $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com
+
+                        docker tag mediplus:latest $IMAGE:$BUILD_NUMBER
+
+                        docker push $IMAGE:$BUILD_NUMBER
+                    '''
+                }
+            }
+        }
+
+        // UPDATE KUBERNETES MANIFEST
         stage('Update Kubernetes Manifest') {
             steps {
                 sh '''
@@ -137,13 +159,12 @@ pipeline {
             }
         }
 
+        // PUSH MANIFEST TO GITHUB
         stage('Push Manifest to GitHub') {
             steps {
                 withCredentials([
-                    string(
-                        credentialsId: 'github-token',
-                        variable: 'GITHUB_TOKEN'
-                    )
+                    string(credentialsId: 'github-token',
+                           variable: 'GITHUB_TOKEN')
                 ]) {
                     sh '''
                         git config user.name "Jenkins"
@@ -153,6 +174,7 @@ pipeline {
 
                         if ! git diff --cached --quiet; then
                             git commit -m "Update Mediplus image to build $BUILD_NUMBER"
+
                             git push https://$GITHUB_TOKEN@github.com/shaunjohn-04/mediplus.git HEAD:main
                         else
                             echo "No manifest changes to push."
@@ -164,8 +186,10 @@ pipeline {
     }
 
     post {
+
         always {
-            archiveArtifacts artifacts: '*-report.*', allowEmptyArchive: true
+            archiveArtifacts artifacts: '*-report.*,security-summary.txt',
+                             allowEmptyArchive: true
 
             sh '''
                 docker rm -f mediplus-test || true
@@ -174,6 +198,7 @@ pipeline {
 
         success {
             echo 'Mediplus DevSecOps Pipeline Completed Successfully!'
+            echo 'SAST, DAST and Dependency reports archived.'
         }
 
         failure {
